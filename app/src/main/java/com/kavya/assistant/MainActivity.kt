@@ -87,6 +87,17 @@ class MainActivity : Activity() {
         setContentView(layout)
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::status.isInitialized) {
+            status.text =
+                if (KavyaAccessibilityService.instance != null)
+                    "Phone Control Connected"
+                else
+                    "Enable Phone Control"
+        }
+    }
+
     private fun listen() {
         if (checkSelfPermission(
                 Manifest.permission.RECORD_AUDIO
@@ -150,37 +161,59 @@ class MainActivity : Activity() {
     }
 
     private fun execute(text: String) {
-        val input = text.lowercase()
+        val input = text.trim().lowercase()
 
-        if (input.contains("prisma") ||
+        when {
+            input.contains("stop") ||
+            input.contains("रुको") -> {
+                recognizer?.cancel()
+                status.text = "Stopped"
+            }
+
+            input.contains("control status") ||
+            input.contains("कंट्रोल") -> {
+                status.text =
+                    if (KavyaAccessibilityService.instance != null)
+                        "Phone Control Connected"
+                    else
+                        "Enable Phone Control First"
+            }
+
+            input.contains("prisma") ||
             input.contains("प्रिज्मा") ||
-            input.contains("प्रिस्मा")) {
+            input.contains("प्रिस्मा") -> {
+                openPrisma()
+            }
 
-            val apps = packageManager.queryIntentActivities(
-                Intent(Intent.ACTION_MAIN).apply {
-                    addCategory(Intent.CATEGORY_LAUNCHER)
-                }, 0
+            else -> {
+                status.text = "Command not supported yet"
+            }
+        }
+    }
+
+    private fun openPrisma() {
+        val apps = packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+            }, 0
+        )
+
+        val app = apps.firstOrNull {
+            it.loadLabel(packageManager)
+                .toString().contains("Prisma", true)
+        }
+
+        val launch = app?.let {
+            packageManager.getLaunchIntentForPackage(
+                it.activityInfo.packageName
             )
+        }
 
-            val app = apps.firstOrNull {
-                it.loadLabel(packageManager)
-                    .toString().contains("Prisma", true)
-            }
-
-            val launch = app?.let {
-                packageManager.getLaunchIntentForPackage(
-                    it.activityInfo.packageName
-                )
-            }
-
-            if (launch != null) {
-                status.text = "Opening Prisma 3D"
-                startActivity(launch)
-            } else {
-                status.text = "Prisma 3D not found"
-            }
+        if (launch != null) {
+            status.text = "Opening Prisma 3D"
+            startActivity(launch)
         } else {
-            status.text = "Command not supported yet"
+            status.text = "Prisma 3D not found"
         }
     }
 
